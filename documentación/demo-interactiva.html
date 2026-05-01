@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo Interactiva — Consultorio Odontológico</title>
+<style>
+  :root {
+    --bg: #f0f4f8; --fg: #1a202c; --primary: #2b6cb0; --primary-light: #ebf4ff;
+    --primary-dark: #1a4971; --accent: #38a169; --danger: #e53e3e; --warning: #dd6b20;
+    --muted: #718096; --card: #ffffff; --border: #e2e8f0; --sidebar: #1a365d;
+    --sidebar-text: #e2e8f0; --sidebar-hover: #2a4a7f;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #111827; color: #e5e7eb; overflow: hidden; height: 100vh; }
+  .presentation { display: flex; flex-direction: column; height: 100vh; }
+  .top-bar { background: #1f2937; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #374151; flex-shrink: 0; }
+  .top-bar h1 { font-size: 13px; font-weight: 600; color: #9ca3af; }
+  .controls { display: flex; gap: 6px; align-items: center; }
+  .controls button { background: #374151; color: #e5e7eb; border: 1px solid #4b5563; padding: 5px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; transition: all .15s; }
+  .controls button:hover { background: #4b5563; }
+  .controls button:disabled { opacity: .4; cursor: default; }
+  .controls button.play-btn { background: var(--primary); border-color: var(--primary); color: white; }
+  .controls button.play-btn:hover { background: var(--primary-dark); }
+  .step-info { font-size: 12px; color: #6b7280; min-width: 50px; text-align: center; }
+  .progress-bar { height: 3px; background: #374151; flex-shrink: 0; }
+  .progress-bar .fill { height: 100%; background: var(--primary); transition: width .3s; }
+  .viewport-area { flex: 1; display: flex; justify-content: center; align-items: stretch; padding: 8px 16px; overflow: hidden; }
+  .browser-frame { width: 100%; max-width: 1200px; background: var(--bg); border-radius: 10px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.5); position: relative; display: flex; flex-direction: column; }
+  .browser-bar { background: #e5e7eb; padding: 6px 12px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .browser-dots { display: flex; gap: 5px; }
+  .browser-dots span { width: 10px; height: 10px; border-radius: 50%; }
+  .browser-dots .r { background: #ef4444; } .browser-dots .y { background: #eab308; } .browser-dots .g { background: #22c55e; }
+  .browser-url { background: white; border-radius: 5px; padding: 3px 10px; font-size: 11px; color: #6b7280; flex: 1; font-family: monospace; }
+  .app-container { flex: 1; display: flex; overflow: hidden; position: relative; }
+  .sidebar { width: 200px; background: var(--sidebar); color: var(--sidebar-text); flex-shrink: 0; display: flex; flex-direction: column; overflow-y: auto; }
+  .sidebar-header { padding: 12px 14px; border-bottom: 1px solid var(--sidebar-hover); }
+  .sidebar-header h2 { font-size: 14px; font-weight: 700; }
+  .sidebar-header p { font-size: 10px; opacity: .6; margin-top: 1px; }
+  .sidebar-search { margin: 6px 8px; padding: 5px 8px; border-radius: 5px; border: 1px solid var(--sidebar-hover); background: transparent; color: var(--sidebar-text); font-size: 11px; display: flex; align-items: center; gap: 5px; opacity: .7; }
+  .sidebar-search kbd { margin-left: auto; font-size: 9px; background: rgba(255,255,255,.1); padding: 1px 4px; border-radius: 3px; font-family: monospace; }
+  .sidebar-nav { padding: 6px 8px; flex: 1; }
+  .sidebar-nav a { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; font-size: 12px; color: rgba(226,232,240,.8); text-decoration: none; margin-bottom: 1px; transition: all .15s; cursor: default; }
+  .sidebar-nav a.active { background: var(--primary); color: white; }
+  .sidebar-nav a .icon { font-size: 13px; width: 18px; text-align: center; }
+  .main-content { flex: 1; overflow-y: auto; padding: 14px 18px; background: var(--bg); scroll-behavior: smooth; }
+  .main-header { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+  .prof-selector { background: white; border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 11px; color: var(--fg); }
+  .custom-cursor { position: absolute; width: 18px; height: 18px; pointer-events: none; z-index: 999; }
+  .custom-cursor svg { width: 18px; height: 18px; filter: drop-shadow(1px 2px 2px rgba(0,0,0,.3)); }
+  .cursor-click { position: absolute; width: 28px; height: 28px; border-radius: 50%; background: rgba(43,108,176,.3); pointer-events: none; z-index: 998; transform: translate(-50%,-50%) scale(0); opacity: 0; }
+  .cursor-click.animate { animation: clickRipple .5s ease-out; }
+  @keyframes clickRipple { 0% { transform: translate(-50%,-50%) scale(0); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(2); opacity: 0; } }
+  .card { background: var(--card); border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+  .page-title { font-size: 17px; font-weight: 700; color: var(--fg); }
+  .page-subtitle { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .btn-primary { background: var(--primary); color: white; padding: 6px 14px; border-radius: 7px; font-size: 11px; font-weight: 600; border: none; cursor: default; display: inline-flex; align-items: center; gap: 4px; }
+  .btn-danger { background: var(--danger); color: white; padding: 6px 14px; border-radius: 7px; font-size: 11px; font-weight: 600; border: none; }
+  .btn-outline { background: white; color: var(--fg); padding: 6px 14px; border-radius: 7px; font-size: 11px; font-weight: 500; border: 1px solid var(--border); }
+  .badge { padding: 2px 7px; border-radius: 99px; font-size: 9px; font-weight: 600; display: inline-block; }
+  .badge-yellow { background: #fef3c7; color: #92400e; }
+  .badge-green { background: #d1fae5; color: #065f46; }
+  .badge-blue { background: #dbeafe; color: #1e40af; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+  .badge-red { background: #fee2e2; color: #991b1b; }
+  .caption-bar { background: #1f2937; border-top: 1px solid #374151; padding: 10px 24px; flex-shrink: 0; min-height: 46px; }
+  .caption-bar .caption-text { font-size: 13px; color: #d1d5db; line-height: 1.4; }
+  .caption-bar .caption-text strong { color: white; }
+  .fade-in { animation: fadeIn .35s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .hidden { display: none !important; }
+  .highlighted { box-shadow: 0 0 0 3px var(--primary), 0 0 16px rgba(43,108,176,.2) !important; position: relative; z-index: 10; }
+  .search-overlay { position: absolute; inset: 0; background: rgba(0,0,0,.4); backdrop-filter: blur(2px); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding-top: 60px; }
+  .search-modal { background: var(--card); border-radius: 10px; width: 380px; box-shadow: 0 16px 50px rgba(0,0,0,.3); border: 1px solid var(--border); overflow: hidden; }
+  .search-input { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .search-input input { border: none; outline: none; flex: 1; font-size: 12px; background: transparent; color: var(--fg); min-height: 0; }
+  .search-results { max-height: 200px; overflow-y: auto; }
+  .search-item { display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: default; }
+  .search-item.hl { background: var(--primary-light); }
+  .search-item .si-name { font-size: 12px; font-weight: 500; color: var(--fg); }
+  .search-item .si-detail { font-size: 10px; color: var(--muted); }
+  .search-footer { padding: 6px 14px; border-top: 1px solid var(--border); background: #f9fafb; display: flex; gap: 12px; font-size: 9px; color: var(--muted); }
+  .search-footer kbd { font-size: 9px; background: #e5e7eb; padding: 0 3px; border-radius: 2px; font-family: monospace; border: 1px solid var(--border); }
+  .stat-cards { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 14px; }
+  .stat-card { padding: 12px; }
+  .stat-card .icon-box { width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: white; margin-bottom: 6px; }
+  .stat-card .sc-label { font-size: 10px; color: var(--muted); }
+  .stat-card .sc-value { font-size: 18px; font-weight: 700; color: var(--fg); }
+  .quick-actions { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 14px; }
+  .quick-action { padding: 10px; text-align: center; }
+  .quick-action .emoji { font-size: 18px; }
+  .quick-action .qa-label { font-size: 10px; font-weight: 500; margin-top: 4px; color: var(--fg); }
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 11px; font-weight: 500; color: var(--fg); margin-bottom: 3px; }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border); font-size: 11px; background: white; color: var(--fg); outline: none; font-family: inherit; }
+  .form-group textarea { resize: none; }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(43,108,176,.15); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .patient-row { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .patient-row:last-child { border-bottom: none; }
+  .patient-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; margin-right: 10px; flex-shrink: 0; }
+  .patient-info .pi-name { font-size: 12px; font-weight: 600; color: var(--fg); }
+  .patient-info .pi-detail { font-size: 10px; color: var(--muted); }
+  .data-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+  .data-grid .dg-label { font-size: 10px; color: var(--muted); }
+  .data-grid .dg-value { font-size: 12px; font-weight: 500; color: var(--fg); }
+  .odonto-legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 9px; color: var(--muted); margin-bottom: 8px; }
+  .odonto-legend .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; vertical-align: middle; margin-right: 2px; border: 1px solid #cbd5e0; }
+  .odonto-row { display: flex; justify-content: center; gap: 2px; margin-bottom: 3px; }
+  .tooth { display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .tooth .tnum { font-size: 8px; font-weight: 700; color: var(--muted); }
+  .tooth svg { width: 30px; height: 30px; }
+  .divider { height: 2px; background: rgba(43,108,176,.2); margin: 6px 24px; }
+  .turno-row { display: flex; border-bottom: 1px solid var(--border); min-height: 38px; }
+  .turno-row:last-child { border-bottom: none; }
+  .turno-hora { width: 52px; padding: 6px; font-size: 10px; color: var(--muted); font-family: monospace; background: #f9fafb; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border); flex-shrink: 0; }
+  .turno-content { flex: 1; padding: 4px 8px; display: flex; align-items: center; }
+  .turno-block { flex: 1; padding: 5px 8px; border-radius: 5px; border-left: 3px solid; font-size: 11px; }
+  .turno-block .tb-name { font-weight: 600; }
+  .turno-block .tb-detail { font-size: 10px; opacity: .7; }
+  .turno-empty { flex: 1; display: flex; align-items: center; justify-content: center; color: rgba(113,128,150,.3); font-size: 12px; }
+  .trat-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .trat-row:last-child { border-bottom: none; }
+  .trat-row .tr-name { font-size: 12px; font-weight: 600; color: var(--fg); }
+  .trat-row .tr-desc { font-size: 10px; color: var(--muted); }
+  .trat-row .tr-price { font-size: 14px; font-weight: 700; color: var(--fg); margin-right: 10px; }
+  .presup-card { margin-bottom: 10px; padding: 14px; }
+  .presup-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .presup-items { border-top: 1px solid var(--border); padding-top: 6px; }
+  .presup-item { display: flex; justify-content: space-between; font-size: 11px; padding: 2px 0; }
+  .pago-row { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .pago-row:last-child { border-bottom: none; }
+  .pago-avatar { width: 32px; height: 32px; border-radius: 50%; background: #d1fae5; color: #059669; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; margin-right: 10px; flex-shrink: 0; }
+  .pago-info .pg-name { font-size: 12px; font-weight: 600; color: var(--fg); }
+  .pago-info .pg-detail { font-size: 10px; color: var(--muted); }
+  .pago-monto { font-size: 14px; font-weight: 700; color: var(--accent); margin-left: auto; }
+  .prof-card { display: flex; align-items: center; justify-content: space-between; padding: 14px; margin-bottom: 8px; }
+  .prof-card .pc-avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 14px; margin-right: 12px; flex-shrink: 0; }
+  .prof-card .pc-name { font-size: 14px; font-weight: 600; color: var(--fg); }
+  .prof-card .pc-meta { font-size: 10px; color: var(--muted); }
+  .hc-card { padding: 12px; margin-bottom: 8px; }
+  .hc-date { font-size: 12px; font-weight: 600; color: var(--fg); }
+  .hc-patient { font-size: 11px; color: var(--primary); }
+  .hc-section { margin-top: 6px; }
+  .hc-section .hs-label { font-size: 10px; color: var(--muted); font-weight: 500; }
+  .hc-section .hs-text { font-size: 11px; color: var(--fg); }
+  .td-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .td-grid .tdi-label { font-size: 10px; color: var(--muted); }
+  .td-grid .tdi-value { font-size: 12px; font-weight: 500; color: var(--fg); }
+  .color-picker { display: flex; gap: 6px; flex-wrap: wrap; }
+  .color-swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: default; }
+  .color-swatch.selected { border-color: var(--fg); box-shadow: 0 0 0 2px white, 0 0 0 4px var(--primary); }
+</style>
+</head>
+<body>
+<div class="presentation">
+  <div class="top-bar">
+    <h1>🦷 Demo Interactiva — Consultorio Odontológico</h1>
+    <div class="controls">
+      <button id="btnPrev" onclick="prevStep()" disabled>◀ Anterior</button>
+      <span class="step-info" id="stepCounter">1 / 24</span>
+      <button id="btnNext" onclick="nextStep()">Siguiente ▶</button>
+      <button id="btnPlay" class="play-btn" onclick="toggleAutoplay()">▶ Auto</button>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="fill" id="progressFill"></div></div>
+  <div class="viewport-area">
+    <div class="browser-frame">
+      <div class="browser-bar">
+        <div class="browser-dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
+        <div class="browser-url" id="urlBar">localhost:3000</div>
+      </div>
+      <div class="app-container" id="appContainer">
+        <div class="sidebar">
+          <div class="sidebar-header"><h2>🦷 Consultorio</h2><p>Gestión Odontológica</p></div>
+          <div class="sidebar-search"><span>🔍</span> Buscar... <kbd>Ctrl+K</kbd></div>
+          <nav class="sidebar-nav" id="sidebarNav">
+            <a href="#" class="active" data-page="dashboard"><span class="icon">🏠</span> Inicio</a>
+            <a href="#" data-page="pacientes"><span class="icon">👤</span> Pacientes</a>
+            <a href="#" data-page="turnos"><span class="icon">📅</span> Agenda / Turnos</a>
+            <a href="#" data-page="profesionales"><span class="icon">👨‍⚕️</span> Profesionales</a>
+            <a href="#" data-page="hc"><span class="icon">📋</span> Historia Clínica</a>
+            <a href="#" data-page="tratamientos"><span class="icon">🦷</span> Tratamientos</a>
+            <a href="#" data-page="presupuestos"><span class="icon">💰</span> Presupuestos</a>
+            <a href="#" data-page="pagos"><span class="icon">💳</span> Pagos</a>
+          </nav>
+        </div>
+        <div class="main-content" id="mainContent">
+          <div class="main-header">
+            <select class="prof-selector"><option>Dr. García, Carlos</option><option>Dra. Martínez, Laura</option><option>Todos los profesionales</option></select>
+          </div>
+          <div id="pageContent"></div>
+        </div>
+        <div class="search-overlay hidden" id="searchOverlay">
+          <div class="search-modal">
+            <div class="search-input"><span>🔍</span><input type="text" placeholder="Buscar pacientes, turnos, profesionales..." id="searchInput" value=""><kbd style="font-size:9px;background:#e5e7eb;padding:1px 4px;border-radius:2px;border:1px solid #d1d5db;font-family:monospace;color:#6b7280">ESC</kbd></div>
+            <div class="search-results" id="searchResults"></div>
+            <div class="search-footer"><span><kbd>↑↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> cerrar</span></div>
+          </div>
+        </div>
+        <div class="custom-cursor" id="cursor" style="left:-30px;top:-30px"><svg viewBox="0 0 24 24" fill="none"><path d="M5 3l14 8-6.5 2L9 19.5 5 3z" fill="white" stroke="#1a202c" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+        <div class="cursor-click" id="cursorClick"></div>
+      </div>
+    </div>
+  </div>
+  <div class="caption-bar"><div class="caption-text" id="captionText"></div></div>
+</div>
+
+<script>
+function formField(label, type, value, placeholder) {
+  if (type === 'textarea') return '<div class="form-group"><label>'+label+'</label><textarea rows="2" placeholder="'+(placeholder||'')+'">'+(value||'')+'</textarea></div>';
+  if (type === 'select') return '<div class="form-group"><label>'+label+'</label><select>'+value+'</select></div>';
+  return '<div class="form-group"><label>'+label+'</label><input type="'+(type||'text')+'" value="'+(value||'')+'" placeholder="'+(placeholder||'')+'"></div>';
+}
+
+function generateTeethRow(nums) {
+  var ts = {18:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},17:{v:'sano',m:'sano',o:'restauracion',d:'sano',p:'sano'},16:{v:'sano',m:'caries',o:'caries',d:'sano',p:'sano'},15:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},14:{v:'sano',m:'sano',o:'sellante',d:'sano',p:'sano'},13:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},12:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},11:{v:'sano',m:'sano',o:'sano',d:'fractura',p:'sano'},21:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},22:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},23:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},24:{v:'sano',m:'corona',o:'corona',d:'corona',p:'corona'},25:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},26:{v:'sano',m:'sano',o:'restauracion',d:'restauracion',p:'sano'},27:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},28:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano',state:'ausente'},48:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},47:{v:'sano',m:'sano',o:'endodoncia',d:'endodoncia',p:'endodoncia'},46:{v:'sano',m:'caries',o:'caries',d:'caries',p:'sano'},45:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},44:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},43:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},42:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},41:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},31:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},32:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},33:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},34:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},35:{v:'sano',m:'restauracion',o:'restauracion',d:'sano',p:'sano'},36:{v:'sano',m:'sano',o:'sellante',d:'sano',p:'sano'},37:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'},38:{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano',state:'extraccion'}};
+  var c = {sano:'#e2e8f0',caries:'#e53e3e',restauracion:'#3182ce',sellante:'#38a169',corona:'#d69e2e',endodoncia:'#805ad5',fractura:'#dd6b20'};
+  var ss = {ausente:{s:'\u2715',c:'#e53e3e'},extraccion:{s:'\u2193',c:'#dd6b20'}};
+  return nums.map(function(n){var t=ts[n]||{v:'sano',m:'sano',o:'sano',d:'sano',p:'sano'};var sz=30,ct=15,i=7;var op=t.state==='ausente'?'opacity:.4':'';return '<div class="tooth"><span class="tnum">'+n+'</span><svg width="'+sz+'" height="'+sz+'" viewBox="0 0 '+sz+' '+sz+'" style="'+op+'"><polygon points="'+ct+',2 '+(sz-2)+',2 '+(ct+i)+','+(ct-i)+' '+(ct-i)+','+(ct-i)+' 2,2" fill="'+c[t.v]+'" stroke="#94a3b8" stroke-width=".7"/><polygon points="'+(sz-2)+',2 '+(sz-2)+','+(sz-2)+' '+(ct+i)+','+(ct+i)+' '+(ct+i)+','+(ct-i)+'" fill="'+c[t.d]+'" stroke="#94a3b8" stroke-width=".7"/><polygon points="'+(sz-2)+','+(sz-2)+' 2,'+(sz-2)+' '+(ct-i)+','+(ct+i)+' '+(ct+i)+','+(ct+i)+'" fill="'+c[t.p]+'" stroke="#94a3b8" stroke-width=".7"/><polygon points="2,'+(sz-2)+' 2,2 '+(ct-i)+','+(ct-i)+' '+(ct-i)+','+(ct+i)+'" fill="'+c[t.m]+'" stroke="#94a3b8" stroke-width=".7"/><rect x="'+(ct-i)+'" y="'+(ct-i)+'" width="'+(i*2)+'" height="'+(i*2)+'" fill="'+c[t.o]+'" stroke="#94a3b8" stroke-width=".7"/>'+(t.state&&ss[t.state]?'<text x="'+ct+'" y="'+(ct+4)+'" text-anchor="middle" font-size="12" font-weight="bold" fill="'+ss[t.state].c+'">'+ss[t.state].s+'</text>':'')+'</svg></div>';}).join('');
+}
+
+var P = {};
+
+P.dashboard = '<div class="fade-in">'
+  +'<div style="margin-bottom:12px"><div class="page-title">Panel de Control</div><div class="page-subtitle">Resumen del consultorio</div></div>'
+  +'<div class="stat-cards">'
+  +'<div class="card stat-card"><div class="icon-box" style="background:#3b82f6">👤</div><div class="sc-label">Pacientes</div><div class="sc-value">127</div></div>'
+  +'<div class="card stat-card"><div class="icon-box" style="background:#22c55e">📅</div><div class="sc-label">Turnos Hoy</div><div class="sc-value">8</div></div>'
+  +'<div class="card stat-card"><div class="icon-box" style="background:#eab308">⏳</div><div class="sc-label">Turnos Pendientes</div><div class="sc-value">12</div></div>'
+  +'<div class="card stat-card"><div class="icon-box" style="background:#a855f7">💰</div><div class="sc-label">Ingresos Hoy</div><div class="sc-value">$45.600</div></div>'
+  +'</div>'
+  +'<div class="quick-actions">'
+  +'<div class="card quick-action"><div class="emoji">➕</div><div class="qa-label">Nuevo Paciente</div></div>'
+  +'<div class="card quick-action"><div class="emoji">📅</div><div class="qa-label">Nuevo Turno</div></div>'
+  +'<div class="card quick-action"><div class="emoji">📝</div><div class="qa-label">Nuevo Presupuesto</div></div>'
+  +'<div class="card quick-action"><div class="emoji">💳</div><div class="qa-label">Registrar Pago</div></div>'
+  +'</div>'
+  +'<div class="card" style="overflow:hidden">'
+  +'<div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600">Próximos Turnos</div>';
+var dashTurnos = [{d:'17',m:'mar',n:'López, María',t:'09:00-09:30 · Control',s:'PENDIENTE',c:'badge-yellow'},{d:'17',m:'mar',n:'Rodríguez, Juan',t:'10:00-10:30 · Limpieza',s:'CONFIRMADO',c:'badge-green'},{d:'17',m:'mar',n:'Fernández, Lucía',t:'11:00-12:00 · Ortodoncia',s:'CONFIRMADO',c:'badge-green'},{d:'18',m:'mar',n:'Díaz, Roberto',t:'09:30-10:00 · Revisión',s:'PENDIENTE',c:'badge-yellow'},{d:'18',m:'mar',n:'Morales, Ana',t:'14:00-15:00 · Extracción',s:'PENDIENTE',c:'badge-yellow'}];
+for(var i=0;i<dashTurnos.length;i++){var t=dashTurnos[i];P.dashboard+='<div style="padding:8px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between"><div style="display:flex;align-items:center;gap:8px"><div style="background:var(--primary-light);color:var(--primary);font-weight:700;width:34px;height:34px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px"><span>'+t.d+'</span><span>'+t.m+'</span></div><div><div style="font-weight:500;font-size:12px">'+t.n+'</div><div style="font-size:10px;color:var(--muted)">'+t.t+'</div></div></div><span class="badge '+t.c+'">'+t.s+'</span></div>';}
+P.dashboard+='</div></div>';
+
+P.pacientes = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">'
+  +'<div><div class="page-title">Pacientes</div><div class="page-subtitle">127 pacientes registrados</div></div>'
+  +'<div class="btn-primary">+ Nuevo Paciente</div></div>'
+  +'<input type="text" placeholder="Buscar por nombre, apellido o DNI..." style="width:100%;padding:8px 12px;border-radius:7px;border:1px solid var(--border);font-size:11px;margin-bottom:12px;background:white;outline:none;min-height:0">'
+  +'<div class="card" style="overflow:hidden">';
+var pacs = [{i:'LM',n:'López, María',d:'28.456.789',o:'OSDE',t:'11-5555-0001'},{i:'RJ',n:'Rodríguez, Juan',d:'32.123.456',o:'Swiss Medical',t:'11-5555-0002'},{i:'FL',n:'Fernández, Lucía',d:'25.789.012',o:'Galeno',t:'11-5555-0003'},{i:'DR',n:'Díaz, Roberto',d:'30.234.567',o:'',t:'11-5555-0004'},{i:'MA',n:'Morales, Ana',d:'35.678.901',o:'OSDE',t:'11-5555-0005'},{i:'GT',n:'Gómez, Tomás',d:'41.012.345',o:'Medicus',t:'11-5555-0006'},{i:'PS',n:'Pérez, Sofía',d:'27.345.678',o:'',t:'11-5555-0007'},{i:'SC',n:'Sánchez, Carlos',d:'38.567.890',o:'Swiss Medical',t:'11-5555-0008'}];
+for(var i=0;i<pacs.length;i++){var p=pacs[i];P.pacientes+='<div class="patient-row"><div class="patient-avatar">'+p.i+'</div><div class="patient-info" style="flex:1"><div class="pi-name">'+p.n+'</div><div class="pi-detail">DNI: '+p.d+(p.o?' · '+p.o:'')+'</div></div><div style="font-size:10px;color:var(--muted)">📞 '+p.t+'</div></div>';}
+P.pacientes+='</div></div>';
+
+P.pacienteNuevo = '<div class="fade-in"><div class="card" style="padding:16px">'
+  +'<div style="font-size:15px;font-weight:600;margin-bottom:12px">Nuevo Paciente</div>'
+  +'<div class="form-row">'+formField('Nombre *','text','','Ej: María')+formField('Apellido *','text','','Ej: López')+'</div>'
+  +'<div class="form-row">'+formField('DNI *','text','','Ej: 28456789')+formField('Teléfono','tel','','Ej: 11-5555-0001')+'</div>'
+  +'<div class="form-row">'+formField('Email','email','','Ej: maria@email.com')+formField('Dirección','text','','Ej: Av. Corrientes 1234')+'</div>'
+  +'<div class="form-row">'+formField('Fecha de Nacimiento','date','')+formField('Obra Social','text','','Ej: OSDE, Swiss Medical')+'</div>'
+  +'<div class="form-row">'+formField('Nro. Afiliado','text','','Número de carnet')+'<div></div></div>'
+  +formField('Notas','textarea','','Observaciones sobre el paciente...')
+  +'<div style="display:flex;gap:8px;margin-top:8px"><div class="btn-primary">Guardar Paciente</div><div class="btn-outline">Cancelar</div></div>'
+  +'</div></div>';
+
+P.pacienteDetalle = '<div class="fade-in">'
+  +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">'
+  +'<div style="width:44px;height:44px;border-radius:50%;background:var(--primary-light);color:var(--primary);font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center">LM</div>'
+  +'<div style="flex:1"><div class="page-title">López, María</div><div class="page-subtitle">DNI: 28.456.789 · OSDE</div></div>'
+  +'<div class="btn-primary" style="margin-right:6px">Editar</div><div class="btn-danger">Eliminar</div></div>'
+  +'<div class="card" style="padding:12px;margin-bottom:12px">'
+  +'<div style="font-weight:600;font-size:12px;margin-bottom:8px">Datos Personales</div>'
+  +'<div class="data-grid">'
+  +'<div><div class="dg-label">Teléfono</div><div class="dg-value">11-5555-0001</div></div>'
+  +'<div><div class="dg-label">Email</div><div class="dg-value">maria.lopez@email.com</div></div>'
+  +'<div><div class="dg-label">Dirección</div><div class="dg-value">Av. Corrientes 1234</div></div>'
+  +'<div><div class="dg-label">Fecha Nac.</div><div class="dg-value">15/03/1990</div></div>'
+  +'<div><div class="dg-label">Obra Social</div><div class="dg-value">OSDE</div></div>'
+  +'<div><div class="dg-label">Nro. Afiliado</div><div class="dg-value">1234567</div></div>'
+  +'</div></div>'
+  +'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px">'
+  +'<div class="card" style="padding:10px;text-align:center"><div style="font-size:16px">📅</div><div style="font-size:10px;font-weight:500;margin-top:3px">Nuevo Turno</div></div>'
+  +'<div class="card" style="padding:10px;text-align:center"><div style="font-size:16px">📋</div><div style="font-size:10px;font-weight:500;margin-top:3px">Nueva Consulta</div></div>'
+  +'<div class="card" style="padding:10px;text-align:center"><div style="font-size:16px">💳</div><div style="font-size:10px;font-weight:500;margin-top:3px">Registrar Pago</div></div></div>'
+  +'<div class="card" style="padding:12px;margin-bottom:12px" id="odontogramaSection">'
+  +'<div style="font-weight:600;font-size:12px;margin-bottom:8px">🦷 Odontograma</div>'
+  +'<div class="odonto-legend">'
+  +'<span><span class="swatch" style="background:#e2e8f0"></span>Sano</span>'
+  +'<span><span class="swatch" style="background:#e53e3e"></span>Caries</span>'
+  +'<span><span class="swatch" style="background:#3182ce"></span>Restauración</span>'
+  +'<span><span class="swatch" style="background:#38a169"></span>Sellante</span>'
+  +'<span><span class="swatch" style="background:#d69e2e"></span>Corona</span>'
+  +'<span><span class="swatch" style="background:#805ad5"></span>Endodoncia</span>'
+  +'<span><span class="swatch" style="background:#dd6b20"></span>Fractura</span></div>'
+  +'<div style="text-align:center;font-size:9px;font-weight:600;color:var(--muted);margin-bottom:3px">Arcada Superior</div>'
+  +'<div class="odonto-row">'+generateTeethRow([18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28])+'</div>'
+  +'<div class="divider"></div>'
+  +'<div style="text-align:center;font-size:9px;font-weight:600;color:var(--muted);margin-bottom:3px">Arcada Inferior</div>'
+  +'<div class="odonto-row">'+generateTeethRow([48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38])+'</div>'
+  +'<div style="text-align:right;margin-top:8px"><span class="btn-primary" style="opacity:.5;font-size:10px">Guardado ✓</span></div></div>'
+  +'<div class="card" style="overflow:hidden;margin-bottom:12px">'
+  +'<div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600;font-size:12px">Últimos Turnos</span><span style="font-size:10px;color:var(--primary)">Ver todos</span></div>'
+  +'<div style="padding:8px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:11px;font-weight:500">17/03/2026 · 09:00-09:30</div><div style="font-size:10px;color:var(--muted)">Control</div></div><span class="badge badge-yellow">PENDIENTE</span></div>'
+  +'<div style="padding:8px 14px;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:11px;font-weight:500">10/03/2026 · 14:00-14:30</div><div style="font-size:10px;color:var(--muted)">Limpieza</div></div><span class="badge badge-green">COMPLETADO</span></div></div>'
+  +'<div class="card" style="overflow:hidden;margin-bottom:12px">'
+  +'<div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600;font-size:12px">Historia Clínica</span><span style="font-size:10px;color:var(--primary)">Ver todo</span></div>'
+  +'<div style="padding:8px 14px;border-bottom:1px solid var(--border)"><div style="font-size:10px;color:var(--muted)">17/03/2026</div><div style="font-size:11px;font-weight:500;margin-top:2px">Dolor en molar inferior. Caries profunda pieza 46.</div><div style="font-size:10px;color:var(--muted);margin-top:1px">Dx: Caries profunda pieza 46</div></div>'
+  +'<div style="padding:8px 14px"><div style="font-size:10px;color:var(--muted)">10/03/2026</div><div style="font-size:11px;font-weight:500;margin-top:2px">Limpieza dental de rutina.</div><div style="font-size:10px;color:var(--muted);margin-top:1px">Dx: Sarro leve generalizado</div></div></div>'
+  +'<div class="card" style="overflow:hidden">'
+  +'<div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600;font-size:12px">Últimos Pagos</span><span style="font-size:10px;color:var(--primary)">Ver todos</span></div>'
+  +'<div style="padding:8px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:11px">17/03/2026</div><div style="font-size:10px;color:var(--muted)">EFECTIVO · Seña presupuesto</div></div><div style="font-weight:700;color:var(--accent);font-size:13px">$20.000</div></div>'
+  +'<div style="padding:8px 14px;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:11px">10/03/2026</div><div style="font-size:10px;color:var(--muted)">DÉBITO · Limpieza</div></div><div style="font-weight:700;color:var(--accent);font-size:13px">$8.500</div></div></div>'
+  +'</div>';
+
+P.pacienteEditar = '<div class="fade-in"><div class="card" style="padding:16px">'
+  +'<div style="font-size:15px;font-weight:600;margin-bottom:12px">Editar Paciente — López, María</div>'
+  +'<div class="form-row">'+formField('Nombre *','text','María')+formField('Apellido *','text','López')+'</div>'
+  +'<div class="form-row">'+formField('DNI *','text','28456789')+formField('Teléfono','tel','11-5555-0001')+'</div>'
+  +'<div class="form-row">'+formField('Email','email','maria.lopez@email.com')+formField('Dirección','text','Av. Corrientes 1234')+'</div>'
+  +'<div class="form-row">'+formField('Fecha de Nacimiento','date','1990-03-15')+formField('Obra Social','text','OSDE')+'</div>'
+  +'<div class="form-row">'+formField('Nro. Afiliado','text','1234567')+'<div></div></div>'
+  +formField('Notas','textarea','Paciente alérgica a penicilina')
+  +'<div style="display:flex;gap:8px;margin-top:8px"><div class="btn-primary">Guardar Cambios</div><div class="btn-outline">Cancelar</div></div>'
+  +'</div></div>';
+
+P.turnos = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'
+  +'<div class="page-title">Agenda de Turnos</div><div class="btn-primary">+ Nuevo Turno</div></div>'
+  +'<div class="card" style="padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between">'
+  +'<span style="font-size:14px;cursor:pointer">◀</span>'
+  +'<div style="text-align:center"><div style="font-weight:600;font-size:12px;text-transform:capitalize">martes, 17 de marzo de 2026</div><div style="font-size:10px;color:var(--muted)">8 turno(s)</div></div>'
+  +'<span style="font-size:14px;cursor:pointer">▶</span></div>'
+  +'<div class="card" style="overflow:hidden">';
+var turnos = [{h:'08:00'},{h:'08:30'},{h:'09:00',n:'López, María',d:'09:00-09:30 · Dra. Martínez · Control',s:'PENDIENTE',c:'#d53f8c',bg:'#fef3c7'},{h:'09:30',n:'Díaz, Roberto',d:'09:30-10:00 · Dr. García · Revisión',s:'PENDIENTE',c:'#2b6cb0',bg:'#fef3c7'},{h:'10:00',n:'Rodríguez, Juan',d:'10:00-10:30 · Dr. García · Limpieza',s:'CONFIRMADO',c:'#2b6cb0',bg:'#dbeafe'},{h:'10:30'},{h:'11:00',n:'Fernández, Lucía',d:'11:00-12:00 · Dra. Martínez · Ortodoncia',s:'CONFIRMADO',c:'#d53f8c',bg:'#dbeafe'},{h:'11:30'},{h:'12:00'},{h:'12:30'},{h:'13:00'},{h:'13:30'},{h:'14:00',n:'Morales, Ana',d:'14:00-15:00 · Dr. García · Extracción',s:'PENDIENTE',c:'#2b6cb0',bg:'#fef3c7'},{h:'14:30'},{h:'15:00',n:'Gómez, Tomás',d:'15:00-15:30 · Dr. García · Empaste',s:'EN_CURSO',c:'#2b6cb0',bg:'#ede9fe'},{h:'15:30',n:'Pérez, Sofía',d:'15:30-16:00 · Dra. Martínez · Control',s:'PENDIENTE',c:'#d53f8c',bg:'#fef3c7'},{h:'16:00',n:'Sánchez, Carlos',d:'16:00-16:30 · Dr. García · Corona',s:'CONFIRMADO',c:'#2b6cb0',bg:'#dbeafe'}];
+for(var i=0;i<turnos.length;i++){var t=turnos[i];P.turnos+='<div class="turno-row"><div class="turno-hora">'+t.h+'</div><div class="turno-content">'+(t.n?'<div class="turno-block" style="border-left-color:'+t.c+';background:'+t.bg+'"><div class="tb-name">'+t.n+'</div><div class="tb-detail">'+t.d+' · '+t.s+'</div></div>':'<div class="turno-empty">+</div>')+'</div></div>';}
+P.turnos+='</div></div>';
+
+P.turnoNuevo = '<div class="fade-in"><div class="card" style="padding:16px">'
+  +'<div style="font-size:15px;font-weight:600;margin-bottom:12px">Nuevo Turno</div>'
+  +formField('Paciente *','select','<option value="">Seleccionar paciente...</option><option selected>López, María — DNI: 28.456.789</option><option>Rodríguez, Juan — DNI: 32.123.456</option><option>Fernández, Lucía — DNI: 25.789.012</option>')
+  +'<div class="form-row">'+formField('Fecha *','date','2026-03-18')+formField('Profesional','select','<option selected>Dr. García, Carlos</option><option>Dra. Martínez, Laura</option>')+'</div>'
+  +'<div class="form-row">'+formField('Hora Inicio *','select','<option>08:00</option><option>08:30</option><option>09:00</option><option selected>09:30</option><option>10:00</option>')+formField('Hora Fin *','select','<option>09:00</option><option>09:30</option><option selected>10:00</option><option>10:30</option>')+'</div>'
+  +formField('Motivo','text','','Ej: Control, Limpieza, Ortodoncia...')
+  +formField('Notas','textarea','','Observaciones del turno...')
+  +'<div style="display:flex;gap:8px;margin-top:8px"><div class="btn-primary">Guardar Turno</div><div class="btn-outline">Cancelar</div></div>'
+  +'</div></div>';
+
+P.turnoDetalle = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">'
+  +'<div class="page-title">Detalle del Turno</div>'
+  +'<div style="display:flex;gap:6px"><div class="btn-primary">Editar</div><div class="btn-danger">Cancelar Turno</div></div></div>'
+  +'<div class="card" style="padding:14px;margin-bottom:12px"><div class="td-grid">'
+  +'<div><div class="tdi-label">Paciente</div><div class="tdi-value" style="color:var(--primary)">López, María</div></div>'
+  +'<div><div class="tdi-label">DNI</div><div class="tdi-value">28.456.789</div></div>'
+  +'<div><div class="tdi-label">Fecha</div><div class="tdi-value">Martes, 17 de marzo de 2026</div></div>'
+  +'<div><div class="tdi-label">Horario</div><div class="tdi-value">09:00 - 09:30</div></div>'
+  +'<div><div class="tdi-label">Profesional</div><div class="tdi-value">Dra. Martínez, Laura</div></div>'
+  +'<div><div class="tdi-label">Estado</div><div class="tdi-value"><span class="badge badge-yellow">PENDIENTE</span></div></div>'
+  +'<div><div class="tdi-label">Motivo</div><div class="tdi-value">Control periódico</div></div>'
+  +'<div><div class="tdi-label">Notas</div><div class="tdi-value">Traer radiografía panorámica</div></div>'
+  +'</div></div>'
+  +'<div style="margin-bottom:12px;font-weight:600;font-size:12px">Cambiar Estado</div>'
+  +'<div style="display:flex;flex-wrap:wrap;gap:6px">'
+  +'<span class="badge badge-yellow" style="padding:6px 12px;font-size:11px;cursor:default">⏳ Pendiente</span>'
+  +'<span class="badge badge-blue" style="padding:6px 12px;font-size:11px;cursor:default">✓ Confirmar</span>'
+  +'<span class="badge badge-purple" style="padding:6px 12px;font-size:11px;cursor:default">▶ En Curso</span>'
+  +'<span class="badge badge-green" style="padding:6px 12px;font-size:11px;cursor:default">✔ Completado</span>'
+  +'<span class="badge badge-red" style="padding:6px 12px;font-size:11px;cursor:default">✕ Cancelar</span>'
+  +'<span class="badge" style="padding:6px 12px;font-size:11px;cursor:default;background:#f3f4f6;color:#6b7280">🚫 Ausente</span>'
+  +'</div></div>';
+
+P.hc = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">'
+  +'<div><div class="page-title">Historia Clínica</div></div>'
+  +'<div class="btn-primary">+ Nueva Consulta</div></div>';
+var hcItems = [{date:'lunes, 17 de marzo de 2026',p:'López, María',desc:'Paciente acude por dolor en molar inferior derecho. Se observa caries profunda en pieza 46.',diag:'Caries profunda pieza 46',trat:'Restauración con resina compuesta.',obs:'Control en 15 días.'},{date:'viernes, 14 de marzo de 2026',p:'Rodríguez, Juan',desc:'Control de ortodoncia. Ajuste de brackets superiores.',diag:'Maloclusión clase II en tratamiento',trat:'Ajuste de arco superior y cambio de ligaduras.',obs:'Próximo control en 4 semanas.'},{date:'jueves, 13 de marzo de 2026',p:'Fernández, Lucía',desc:'Consulta por sangrado de encías al cepillarse.',diag:'Gingivitis leve generalizada',trat:'Limpieza dental y destartraje supragingival.',obs:'Se indican técnicas de cepillado y uso de hilo dental.'},{date:'miércoles, 12 de marzo de 2026',p:'Morales, Ana',desc:'Extracción de tercer molar superior izquierdo (pieza 28).',diag:'Tercer molar semi-impactado',trat:'Exodoncia pieza 28 bajo anestesia local.',obs:'Antibiótico y analgésico por 5 días. Control en 7 días.'}];
+for(var i=0;i<hcItems.length;i++){var h=hcItems[i];P.hc+='<div class="card hc-card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><div style="background:var(--primary-light);color:var(--primary);font-weight:700;width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px">📋</div><div><div class="hc-date">'+h.date+'</div><div class="hc-patient">'+h.p+'</div></div></div><div class="hc-section"><div class="hs-label">Descripción</div><div class="hs-text">'+h.desc+'</div></div><div class="hc-section"><div class="hs-label">Diagnóstico</div><div class="hs-text">'+h.diag+'</div></div><div class="hc-section"><div class="hs-label">Tratamiento Realizado</div><div class="hs-text">'+h.trat+'</div></div><div class="hc-section"><div class="hs-label">Observaciones</div><div class="hs-text">'+h.obs+'</div></div></div>';}
+P.hc+='</div>';
+
+P.hcNueva = '<div class="fade-in"><div class="card" style="padding:16px">'
+  +'<div style="font-size:15px;font-weight:600;margin-bottom:12px">Nueva Consulta</div>'
+  +formField('Paciente *','select','<option value="">Seleccionar paciente...</option><option selected>López, María — DNI: 28.456.789</option><option>Rodríguez, Juan — DNI: 32.123.456</option>')
+  +formField('Descripción de la consulta *','textarea','Paciente acude por dolor en molar inferior derecho. Se observa caries profunda en pieza 46.','Describa el motivo de la consulta y hallazgos...')
+  +formField('Diagnóstico','text','Caries profunda pieza 46','Ej: Caries en pieza 36, Gingivitis leve...')
+  +formField('Tratamiento Realizado','textarea','Restauración con resina compuesta.','Ej: Restauración con resina, Limpieza dental...')
+  +formField('Observaciones','textarea','Control en 15 días.','Notas adicionales...')
+  +'<div style="display:flex;gap:8px;margin-top:8px"><div class="btn-primary">Guardar Consulta</div><div class="btn-outline">Cancelar</div></div>'
+  +'</div></div>';
+
+P.tratamientos = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">'
+  +'<div><div class="page-title">Tratamientos</div><div class="page-subtitle">Catálogo de prestaciones y precios</div></div>'
+  +'<div class="btn-primary">+ Nuevo Tratamiento</div></div>'
+  +'<div class="card" style="overflow:hidden">';
+var trats = [{n:'Limpieza Dental',d:'Profilaxis y pulido dental · 30 min',p:'$8.500'},{n:'Restauración con Resina',d:'Empaste estético directo · 45 min',p:'$15.000'},{n:'Extracción Simple',d:'Exodoncia de pieza erupcionada · 30 min',p:'$12.000'},{n:'Extracción Muela de Juicio',d:'Exodoncia de tercer molar · 60 min',p:'$25.000'},{n:'Endodoncia Uniradicular',d:'Tratamiento de conducto 1 raíz · 60 min',p:'$35.000'},{n:'Endodoncia Multiradicular',d:'Tratamiento de conducto +1 raíz · 90 min',p:'$50.000'},{n:'Corona de Porcelana',d:'Prótesis fija unitaria · 60 min',p:'$65.000'},{n:'Ortodoncia (mensual)',d:'Control mensual de brackets · 30 min',p:'$18.000'},{n:'Blanqueamiento Dental',d:'Blanqueamiento en consultorio · 60 min',p:'$40.000'},{n:'Sellante',d:'Sellador de fosas y fisuras · 15 min',p:'$6.000'}];
+for(var i=0;i<trats.length;i++){var t=trats[i];P.tratamientos+='<div class="trat-row"><div><div class="tr-name">'+t.n+'</div><div class="tr-desc">'+t.d+'</div></div><div style="display:flex;align-items:center"><span class="tr-price">'+t.p+'</span><a style="font-size:10px;color:var(--primary);margin-left:8px;cursor:default">Editar</a><a style="font-size:10px;color:var(--danger);margin-left:8px;cursor:default">Eliminar</a></div></div>';}
+P.tratamientos+='</div></div>';
+
+P.tratamientoForm = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">'
+  +'<div><div class="page-title">Tratamientos</div><div class="page-subtitle">Catálogo de prestaciones y precios</div></div>'
+  +'<div class="btn-outline">Cancelar</div></div>'
+  +'<div class="card" style="padding:14px;margin-bottom:12px">'
+  +'<div style="font-weight:600;font-size:13px;margin-bottom:10px">Editar Tratamiento</div>'
+  +'<div class="form-row">'+formField('Nombre *','text','Limpieza Dental')+formField('Precio *','number','8500')+'</div>'
+  +'<div class="form-row">'+formField('Duración (minutos)','number','30')+formField('Descripción','text','Profilaxis y pulido dental')+'</div>'
+  +'<div style="margin-top:8px"><div class="btn-primary">Actualizar</div></div></div>'
+  +'<div class="card" style="overflow:hidden">';
+for(var i=0;i<3;i++){var t=trats[i];P.tratamientoForm+='<div class="trat-row"><div><div class="tr-name">'+t.n+'</div><div class="tr-desc">'+t.d+'</div></div><div style="display:flex;align-items:center"><span class="tr-price">'+t.p+'</span><a style="font-size:10px;color:var(--primary);margin-left:8px">Editar</a><a style="font-size:10px;color:var(--danger);margin-left:8px">Eliminar</a></div></div>';}
+P.tratamientoForm+='</div></div>';
+
+P.presupuestos = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">'
+  +'<div><div class="page-title">Presupuestos</div><div class="page-subtitle">3 presupuestos</div></div>'
+  +'<div class="btn-primary">+ Nuevo Presupuesto</div></div>';
+var presups = [{p:'López, María',d:'17/03/2026',id:1,e:'APROBADO',ec:'badge-blue',t:'$80.000',i:[{n:'Endodoncia Uniradicular (pieza 46)',p:'$35.000'},{n:'Corona de Porcelana (pieza 46)',p:'$65.000'},{n:'Descuento OSDE (-25%)',p:'-$25.000'}]},{p:'Díaz, Roberto',d:'15/03/2026',id:2,e:'PENDIENTE',ec:'badge-yellow',t:'$53.500',i:[{n:'Limpieza Dental',p:'$8.500'},{n:'Restauración con Resina (pieza 36)',p:'$15.000'},{n:'Restauración con Resina (pieza 37)',p:'$15.000'},{n:'Restauración con Resina (pieza 16)',p:'$15.000'}]},{p:'Morales, Ana',d:'10/03/2026',id:3,e:'COMPLETADO',ec:'badge-green',t:'$25.000',i:[{n:'Extracción Muela de Juicio (pieza 28)',p:'$25.000'}]}];
+for(var j=0;j<presups.length;j++){var p=presups[j];P.presupuestos+='<div class="card presup-card"><div class="presup-header"><div><div style="font-weight:600;font-size:12px">'+p.p+'</div><div style="font-size:10px;color:var(--muted)">'+p.d+' · Presupuesto #'+p.id+'</div></div><div style="text-align:right"><span class="badge '+p.ec+'">'+p.e+'</span><div style="font-size:14px;font-weight:700;margin-top:3px">'+p.t+'</div></div></div><div class="presup-items">';for(var k=0;k<p.i.length;k++){P.presupuestos+='<div class="presup-item"><span>'+p.i[k].n+'</span><span style="font-weight:500">'+p.i[k].p+'</span></div>';}P.presupuestos+='</div></div>';}
+P.presupuestos+='</div>';
+
+P.presupuestoNuevo = '<div class="fade-in"><div class="card" style="padding:16px">'
+  +'<div style="font-size:15px;font-weight:600;margin-bottom:12px">Nuevo Presupuesto</div>'
+  +formField('Paciente *','select','<option value="">Seleccionar paciente...</option><option selected>López, María — DNI: 28.456.789</option><option>Díaz, Roberto — DNI: 30.234.567</option>')
+  +'<div style="font-weight:600;font-size:12px;margin:12px 0 8px;border-top:1px solid var(--border);padding-top:10px">Items del Presupuesto</div>'
+  +'<div class="card" style="padding:10px;margin-bottom:8px;background:#f9fafb"><div class="form-row-3">'
+  +formField('Tratamiento','select','<option selected>Endodoncia Uniradicular</option><option>Corona de Porcelana</option>')
+  +formField('Pieza','text','46')
+  +formField('Precio','number','35000')
+  +'</div></div>'
+  +'<div class="card" style="padding:10px;margin-bottom:8px;background:#f9fafb"><div class="form-row-3">'
+  +formField('Tratamiento','select','<option>Endodoncia Uniradicular</option><option selected>Corona de Porcelana</option>')
+  +formField('Pieza','text','46')
+  +formField('Precio','number','65000')
+  +'</div></div>'
+  +'<div style="text-align:right;font-size:10px;color:var(--primary);margin-bottom:10px;cursor:default">+ Agregar ítem</div>'
+  +formField('Observaciones','textarea','','Notas adicionales...')
+  +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">'
+  +'<div style="font-size:14px;font-weight:700">Total: $100.000</div>'
+  +'<div style="display:flex;gap:8px"><div class="btn-primary">Guardar Presupuesto</div><div class="btn-outline">Cancelar</div></div></div>'
+  +'</div></div>';
+
+P.pagos = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">'
+  +'<div><div class="page-title">Pagos</div><div class="page-subtitle">Ingresos del día: <strong style="color:var(--accent)">$45.600</strong></div></div>'
+  +'<div class="btn-primary">+ Registrar Pago</div></div>'
+  +'<div class="card" style="overflow:hidden">';
+var pagos = [{n:'López, María',d:'17/03/2026',m:'💵 Efectivo · Seña presupuesto',mt:'$20.000'},{n:'Rodríguez, Juan',d:'17/03/2026',m:'💳 Débito · Ajuste ortodoncia',mt:'$18.000'},{n:'Gómez, Tomás',d:'17/03/2026',m:'🏦 Transferencia · Empaste',mt:'$7.600'},{n:'Fernández, Lucía',d:'14/03/2026',m:'📱 MercadoPago · Limpieza dental',mt:'$8.500'},{n:'Morales, Ana',d:'10/03/2026',m:'💵 Efectivo · Extracción muela juicio',mt:'$25.000'},{n:'Díaz, Roberto',d:'08/03/2026',m:'💳 Crédito · Limpieza + empaste',mt:'$23.500'},{n:'Sánchez, Carlos',d:'05/03/2026',m:'🏦 Transferencia · Corona porcelana',mt:'$65.000'},{n:'Pérez, Sofía',d:'03/03/2026',m:'💵 Efectivo · Control',mt:'$5.000'}];
+for(var i=0;i<pagos.length;i++){var p=pagos[i];P.pagos+='<div class="pago-row"><div class="pago-avatar">$</div><div class="pago-info"><div class="pg-name">'+p.n+'</div><div class="pg-detail">'+p.d+' · '+p.m+'</div></div><div class="pago-monto">'+p.mt+'</div></div>';}
+P.pagos+='</div></div>';
+
+P.pagoNuevo = '<div class="fade-in"><div class="card" style="padding:16px">'
+  +'<div style="font-size:15px;font-weight:600;margin-bottom:12px">Registrar Pago</div>'
+  +formField('Paciente *','select','<option value="">Seleccionar paciente...</option><option selected>López, María — DNI: 28.456.789</option><option>Rodríguez, Juan — DNI: 32.123.456</option>')
+  +'<div class="form-row">'+formField('Monto *','number','20000')+formField('Método de Pago *','select','<option selected>Efectivo</option><option>Tarjeta Débito</option><option>Tarjeta Crédito</option><option>Transferencia</option><option>MercadoPago</option>')+'</div>'
+  +formField('Descripción','text','Seña presupuesto endodoncia + corona','Detalle del pago...')
+  +'<div style="display:flex;gap:8px;margin-top:8px"><div class="btn-primary">Registrar Pago</div><div class="btn-outline">Cancelar</div></div>'
+  +'</div></div>';
+
+P.profesionales = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">'
+  +'<div><div class="page-title">Profesionales</div><div class="page-subtitle">2 dentistas registrados</div></div>'
+  +'<div class="btn-primary">+ Agregar Profesional</div></div>';
+var profs = [{i:'GC',n:'Dr. García, Carlos',m:'Mat. 12345 · Odontología General',t:'📞 11-4444-0001 · ✉️ garcia@clinica.com',c:'#2b6cb0'},{i:'ML',n:'Dra. Martínez, Laura',m:'Mat. 67890 · Ortodoncia',t:'📞 11-4444-0002 · ✉️ martinez@clinica.com',c:'#d53f8c'}];
+for(var i=0;i<profs.length;i++){var p=profs[i];P.profesionales+='<div class="card prof-card"><div style="display:flex;align-items:center"><div class="pc-avatar" style="background:'+p.c+'">'+p.i+'</div><div><div class="pc-name">'+p.n+'</div><div class="pc-meta">'+p.m+'</div><div class="pc-meta">'+p.t+'</div></div></div><div style="display:flex;gap:6px"><span style="color:var(--primary);font-size:11px;cursor:default">Editar</span><span style="color:var(--danger);font-size:11px;cursor:default">Desactivar</span></div></div>';}
+P.profesionales+='</div>';
+
+P.profesionalForm = '<div class="fade-in">'
+  +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">'
+  +'<div><div class="page-title">Profesionales</div><div class="page-subtitle">2 dentistas registrados</div></div>'
+  +'<div class="btn-outline">Cancelar</div></div>'
+  +'<div class="card" style="padding:14px;margin-bottom:12px">'
+  +'<div style="font-weight:600;font-size:13px;margin-bottom:10px">Editar Profesional</div>'
+  +'<div class="form-row">'+formField('Nombre *','text','Carlos')+formField('Apellido *','text','García')+'</div>'
+  +'<div class="form-row">'+formField('Matrícula *','text','12345')+formField('Especialidad','text','Odontología General')+'</div>'
+  +'<div class="form-row">'+formField('Teléfono','tel','11-4444-0001')+formField('Email','email','garcia@clinica.com')+'</div>'
+  +'<div class="form-group"><label>Color en la agenda</label><div class="color-picker">';
+var colors = ['#2b6cb0','#38a169','#d69e2e','#e53e3e','#805ad5','#dd6b20','#319795','#d53f8c','#5a67d8','#718096'];
+for(var i=0;i<colors.length;i++){P.profesionalForm+='<div class="color-swatch'+(i===0?' selected':'')+'" style="background:'+colors[i]+'"></div>';}
+P.profesionalForm+='</div></div>'
+  +'<div style="display:flex;gap:8px;margin-top:8px"><div class="btn-primary">Guardar Cambios</div><div class="btn-outline">Cancelar</div></div></div>';
+for(var i=0;i<profs.length;i++){var p=profs[i];P.profesionalForm+='<div class="card prof-card"><div style="display:flex;align-items:center"><div class="pc-avatar" style="background:'+p.c+'">'+p.i+'</div><div><div class="pc-name">'+p.n+'</div><div class="pc-meta">'+p.m+'</div><div class="pc-meta">'+p.t+'</div></div></div><div style="display:flex;gap:6px"><span style="color:var(--primary);font-size:11px">Editar</span><span style="color:var(--danger);font-size:11px">Desactivar</span></div></div>';}
+P.profesionalForm+='</div>';
+
+// ===================== STEPS =====================
+var steps = [
+  { page:'dashboard', url:'localhost:3000', nav:'dashboard', caption:'<strong>1. Panel de Control</strong> — Resumen en tiempo real: <strong>127 pacientes</strong>, <strong>8 turnos hoy</strong>, <strong>12 pendientes</strong>, <strong>$45.600 ingresos</strong>. Accesos rápidos y próximos turnos.', scrollTo:0 },
+  { page:'dashboard', url:'localhost:3000', nav:'dashboard', caption:'<strong>2. Acciones Rápidas</strong> — Un toque para crear: nuevo paciente, turno, presupuesto o registrar pago. Debajo, los <strong>próximos 5 turnos</strong> con fecha, paciente y estado.', scrollTo:300 },
+  { page:'pacientes', url:'localhost:3000/pacientes', nav:'pacientes', caption:'<strong>3. Listado de Pacientes</strong> — Todos los pacientes con <strong>avatar, nombre, DNI, obra social y teléfono</strong>. Buscador integrado por nombre, apellido o DNI.', scrollTo:0 },
+  { page:'pacienteNuevo', url:'localhost:3000/pacientes/nuevo', nav:'pacientes', caption:'<strong>4. Formulario: Nuevo Paciente</strong> — Todos los campos: nombre, apellido, DNI, teléfono, email, dirección, fecha nacimiento, obra social, nro. afiliado y notas.', scrollTo:0 },
+  { page:'pacienteDetalle', url:'localhost:3000/pacientes/1', nav:'pacientes', caption:'<strong>5. Ficha del Paciente</strong> — Datos personales, acciones rápidas, <strong>odontograma</strong>, últimos turnos, historia clínica y pagos. Botones Editar y Eliminar.', scrollTo:0 },
+  { page:'pacienteDetalle', url:'localhost:3000/pacientes/1', nav:'pacientes', caption:'<strong>6. Odontograma Visual</strong> — 32 dientes (FDI), 5 caras por diente. Colores: caries (rojo), restauración (azul), sellante (verde), corona (dorado), endodoncia (violeta), fractura (naranja).', scrollTo:200, highlight:'#odontogramaSection' },
+  { page:'pacienteDetalle', url:'localhost:3000/pacientes/1', nav:'pacientes', caption:'<strong>7. Historial del Paciente</strong> — Últimos turnos con estado, historia clínica con diagnóstico, y últimos pagos con montos. Links a "Ver todos" para cada sección.', scrollTo:500 },
+  { page:'pacienteEditar', url:'localhost:3000/pacientes/1/editar', nav:'pacientes', caption:'<strong>8. Editar Paciente</strong> — Formulario precargado con todos los datos actuales. Se pueden modificar todos los campos y guardar cambios o cancelar.', scrollTo:0 },
+  { page:'turnos', url:'localhost:3000/turnos', nav:'turnos', caption:'<strong>9. Agenda de Turnos</strong> — Vista diaria <strong>08:00-16:30</strong> con turnos coloreados por profesional (azul = Dr. García, rosa = Dra. Martínez). Navegación ◀▶ entre días.', scrollTo:0 },
+  { page:'turnos', url:'localhost:3000/turnos', nav:'turnos', caption:'<strong>10. Turnos por la tarde</strong> — Scroll de la agenda completa. Franjas vacías con <strong>"+"</strong> para crear turno directo. Estados: Pendiente, Confirmado, En Curso.', scrollTo:350 },
+  { page:'turnoNuevo', url:'localhost:3000/turnos/nuevo', nav:'turnos', caption:'<strong>11. Formulario: Nuevo Turno</strong> — Selección de paciente, fecha, profesional, hora inicio/fin, motivo y notas.', scrollTo:0 },
+  { page:'turnoDetalle', url:'localhost:3000/turnos/1', nav:'turnos', caption:'<strong>12. Detalle del Turno</strong> — Vista completa con todos los datos y <strong>botones para cambiar estado</strong>: Pendiente → Confirmado → En Curso → Completado / Cancelar / Ausente.', scrollTo:0 },
+  { page:'hc', url:'localhost:3000/historia-clinica', nav:'hc', caption:'<strong>13. Historia Clínica</strong> — Registros con <strong>descripción, diagnóstico, tratamiento realizado y observaciones</strong>. Filtrable por paciente.', scrollTo:0 },
+  { page:'hc', url:'localhost:3000/historia-clinica', nav:'hc', caption:'<strong>14. Más registros clínicos</strong> — Se puede scrollear para ver todos los registros. Cada consulta muestra fecha, paciente y 4 campos clínicos detallados.', scrollTo:300 },
+  { page:'hcNueva', url:'localhost:3000/historia-clinica/nueva', nav:'hc', caption:'<strong>15. Formulario: Nueva Consulta</strong> — Selección de paciente, descripción, diagnóstico, tratamiento realizado y observaciones. Datos de ejemplo precargados.', scrollTo:0 },
+  { page:'tratamientos', url:'localhost:3000/tratamientos', nav:'tratamientos', caption:'<strong>16. Catálogo de Tratamientos</strong> — 10 prestaciones con <strong>nombre, descripción, duración y precio</strong>. Botones Editar y Eliminar por cada uno.', scrollTo:0 },
+  { page:'tratamientoForm', url:'localhost:3000/tratamientos', nav:'tratamientos', caption:'<strong>17. Editar Tratamiento</strong> — Formulario inline con nombre, precio, duración y descripción. Se despliega arriba del listado.', scrollTo:0 },
+  { page:'presupuestos', url:'localhost:3000/presupuestos', nav:'presupuestos', caption:'<strong>18. Presupuestos</strong> — 3 presupuestos con <strong>paciente, fecha, estado, items desglosados y total</strong>. Estados: Aprobado, Pendiente, Completado.', scrollTo:0 },
+  { page:'presupuestoNuevo', url:'localhost:3000/presupuestos/nuevo', nav:'presupuestos', caption:'<strong>19. Formulario: Nuevo Presupuesto</strong> — Selección de paciente, ítems con tratamiento/pieza/precio, observaciones. <strong>Total calculado automáticamente</strong>.', scrollTo:0 },
+  { page:'pagos', url:'localhost:3000/pagos', nav:'pagos', caption:'<strong>20. Pagos</strong> — Historial con <strong>paciente, fecha, método y monto</strong>. Efectivo, Débito, Crédito, Transferencia, MercadoPago. Total del día destacado.', scrollTo:0 },
+  { page:'pagoNuevo', url:'localhost:3000/pagos/nuevo', nav:'pagos', caption:'<strong>21. Formulario: Registrar Pago</strong> — Selección de paciente, monto, método de pago y descripción. Formulario simple y claro.', scrollTo:0 },
+  { page:'profesionales', url:'localhost:3000/profesionales', nav:'profesionales', caption:'<strong>22. Profesionales</strong> — Listado con <strong>avatar con color, matrícula, especialidad, teléfono y email</strong>. Botones Editar y Desactivar.', scrollTo:0 },
+  { page:'profesionalForm', url:'localhost:3000/profesionales', nav:'profesionales', caption:'<strong>23. Editar Profesional</strong> — Formulario con nombre, apellido, matrícula, especialidad, contacto y <strong>selector de color</strong> para la agenda.', scrollTo:0 },
+  { page:'dashboard', url:'localhost:3000', nav:'dashboard', showSearch:true, caption:'<strong>24. Búsqueda Rápida Global (Ctrl+K)</strong> — Desde cualquier pantalla. Busca <strong>pacientes, turnos y profesionales</strong> en tiempo real. Teclado ↑↓ Enter Esc.', scrollTo:0 },
+];
+
+// ===================== STATE =====================
+var currentStep = 0, autoplayInterval = null;
+
+function renderStep(idx) {
+  var s = steps[idx];
+  document.getElementById('urlBar').textContent = s.url;
+  document.getElementById('captionText').innerHTML = s.caption;
+  var navLinks = document.querySelectorAll('#sidebarNav a');
+  for(var i=0;i<navLinks.length;i++) navLinks[i].classList.toggle('active', navLinks[i].getAttribute('data-page') === s.nav);
+  document.getElementById('pageContent').innerHTML = P[s.page] || '';
+  var mc = document.getElementById('mainContent');
+  mc.scrollTop = 0;
+  if (s.scrollTo) setTimeout(function(){mc.scrollTo({top:s.scrollTo,behavior:'smooth'});},400);
+  document.getElementById('progressFill').style.width = ((idx+1)/steps.length*100)+'%';
+  document.getElementById('stepCounter').textContent = (idx+1)+' / '+steps.length;
+  document.getElementById('btnPrev').disabled = (idx===0);
+  document.getElementById('btnNext').disabled = (idx===steps.length-1);
+  var highlighted = document.querySelectorAll('.highlighted');
+  for(var i=0;i<highlighted.length;i++) highlighted[i].classList.remove('highlighted');
+  if (s.highlight) setTimeout(function(){var e=document.querySelector(s.highlight);if(e)e.classList.add('highlighted');},500);
+  var so = document.getElementById('searchOverlay');
+  if (s.showSearch) { so.classList.remove('hidden'); document.getElementById('searchInput').value=''; typeSearch(); } else { so.classList.add('hidden'); }
+  animateCursor(s);
+}
+
+function animateCursor(s) {
+  var cursor = document.getElementById('cursor');
+  var click = document.getElementById('cursorClick');
+  var targets = {
+    dashboard:[400,140], pacientes:[350,170], pacienteNuevo:[400,200], pacienteDetalle:[400,180],
+    pacienteEditar:[400,200], turnos:[400,200], turnoNuevo:[400,200], turnoDetalle:[400,180],
+    hc:[400,180], hcNueva:[400,200], tratamientos:[400,200], tratamientoForm:[400,140],
+    presupuestos:[400,180], presupuestoNuevo:[400,200], pagos:[400,180], pagoNuevo:[400,200],
+    profesionales:[400,160], profesionalForm:[400,140]
+  };
+  var pos = targets[s.page]||[400,200]; var tx=pos[0], ty=pos[1];
+  cursor.style.transition='none';
+  cursor.style.left=(tx-60)+'px'; cursor.style.top=(ty-30)+'px';
+  setTimeout(function(){
+    cursor.style.transition='left .8s cubic-bezier(.4,0,.2,1), top .8s cubic-bezier(.4,0,.2,1)';
+    cursor.style.left=tx+'px'; cursor.style.top=ty+'px';
+    setTimeout(function(){
+      click.style.left=tx+'px'; click.style.top=ty+'px';
+      click.classList.remove('animate'); void click.offsetWidth; click.classList.add('animate');
+    },700);
+    if(s.scrollTo) setTimeout(function(){
+      cursor.style.left=tx+'px'; cursor.style.top=(ty+80)+'px';
+    },1500);
+  },200);
+}
+
+function typeSearch() {
+  var input = document.getElementById('searchInput');
+  var results = document.getElementById('searchResults');
+  var text='López', idx=0;
+  function t(){if(idx<text.length){input.value+=text[idx];idx++;setTimeout(t,120);}else{results.innerHTML='<div class="search-item hl"><span style="font-size:12px">👤</span><div style="flex:1"><div class="si-name">López, María</div><div class="si-detail">DNI: 28.456.789 · OSDE</div></div><span style="color:var(--muted);font-size:12px">›</span></div><div class="search-item"><span style="font-size:12px">📅</span><div style="flex:1"><div class="si-name">López, María</div><div class="si-detail">17/03/2026 09:00 · PENDIENTE</div></div><span style="color:var(--muted);font-size:12px">›</span></div>';}}
+  setTimeout(t,600);
+}
+
+function nextStep(){if(currentStep<steps.length-1){currentStep++;renderStep(currentStep);}}
+function prevStep(){if(currentStep>0){currentStep--;renderStep(currentStep);}}
+function toggleAutoplay(){
+  var btn=document.getElementById('btnPlay');
+  if(autoplayInterval){clearInterval(autoplayInterval);autoplayInterval=null;btn.textContent='\u25B6 Auto';}
+  else{btn.textContent='\u23F8 Pausa';autoplayInterval=setInterval(function(){if(currentStep<steps.length-1)nextStep();else{clearInterval(autoplayInterval);autoplayInterval=null;btn.textContent='\u25B6 Auto';}},4500);}
+}
+document.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();nextStep();}if(e.key==='ArrowLeft'){e.preventDefault();prevStep();}});
+renderStep(0);
+</script>
+</body>
+</html>

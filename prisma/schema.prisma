@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ==================== PROFESIONALES ====================
+model Profesional {
+  id            Int      @id @default(autoincrement())
+  nombre        String
+  apellido      String
+  matricula     String   @unique
+  especialidad  String?
+  telefono      String?
+  email         String?
+  color         String   @default("#2b6cb0") // color para la agenda
+  activo        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  turnos        Turno[]
+  pacientes     Paciente[]
+  aranceles     Arancel[]
+}
+
+// ==================== PACIENTES ====================
+model Paciente {
+  id              Int       @id @default(autoincrement())
+  nombre          String
+  apellido        String
+  dni             String    @unique
+  telefono        String?
+  email           String?
+  direccion       String?
+  fechaNacimiento DateTime?
+  obraSocial      String?
+  nroAfiliado     String?
+  notas           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  profesionalId   Int?
+  profesional     Profesional? @relation(fields: [profesionalId], references: [id])
+
+  turnos          Turno[]
+  historiaClinica HistoriaClinica[]
+  presupuestos    Presupuesto[]
+  pagos           Pago[]
+  odontograma     Odontograma?
+}
+
+// ==================== TURNOS ====================
+model Turno {
+  id          Int          @id @default(autoincrement())
+  fecha       DateTime
+  horaInicio  String       // "09:00"
+  horaFin     String       // "09:30"
+  motivo      String?
+  estado      EstadoTurno  @default(PENDIENTE)
+  notas       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  pacienteId     Int
+  paciente       Paciente     @relation(fields: [pacienteId], references: [id])
+  profesionalId  Int?
+  profesional    Profesional? @relation(fields: [profesionalId], references: [id])
+}
+
+enum EstadoTurno {
+  PENDIENTE
+  CONFIRMADO
+  EN_CURSO
+  COMPLETADO
+  CANCELADO
+  AUSENTE
+}
+
+// ==================== HISTORIA CLINICA ====================
+model HistoriaClinica {
+  id                  Int      @id @default(autoincrement())
+  fecha               DateTime @default(now())
+  descripcion         String
+  diagnostico         String?
+  tratamientoRealizado String?
+  observaciones       String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  pacienteId          Int
+  paciente            Paciente @relation(fields: [pacienteId], references: [id])
+}
+
+// ==================== TRATAMIENTOS ====================
+model Tratamiento {
+  id          Int      @id @default(autoincrement())
+  nombre      String
+  descripcion String?
+  precio      Float
+  duracionMin Int?     // duración estimada en minutos
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items       PresupuestoItem[]
+}
+
+// ==================== PRESUPUESTOS ====================
+model Presupuesto {
+  id          Int              @id @default(autoincrement())
+  fecha       DateTime         @default(now())
+  estado      EstadoPresupuesto @default(PENDIENTE)
+  observaciones String?
+  total       Float            @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  pacienteId  Int
+  paciente    Paciente         @relation(fields: [pacienteId], references: [id])
+  items       PresupuestoItem[]
+}
+
+enum EstadoPresupuesto {
+  PENDIENTE
+  APROBADO
+  EN_CURSO
+  COMPLETADO
+  CANCELADO
+}
+
+model PresupuestoItem {
+  id              Int          @id @default(autoincrement())
+  cantidad        Int          @default(1)
+  precioUnitario  Float
+  pieza           String?      // número de pieza dental
+  estado          String       @default("pendiente")
+
+  presupuestoId   Int
+  presupuesto     Presupuesto  @relation(fields: [presupuestoId], references: [id])
+  tratamientoId   Int?
+  tratamiento     Tratamiento? @relation(fields: [tratamientoId], references: [id])
+  arancelId       Int?
+  arancel         Arancel?     @relation(fields: [arancelId], references: [id])
+}
+
+// ==================== PAGOS ====================
+model Pago {
+  id          Int        @id @default(autoincrement())
+  fecha       DateTime   @default(now())
+  monto       Float
+  metodoPago  MetodoPago
+  descripcion String?
+  createdAt   DateTime   @default(now())
+
+  pacienteId  Int
+  paciente    Paciente   @relation(fields: [pacienteId], references: [id])
+}
+
+enum MetodoPago {
+  EFECTIVO
+  TARJETA_DEBITO
+  TARJETA_CREDITO
+  TRANSFERENCIA
+  MERCADOPAGO
+}
+
+// ==================== ODONTOGRAMA ====================
+model Odontograma {
+  id          Int      @id @default(autoincrement())
+  datos       String   @default("{}") // JSON: { "18": { "oclusal": "sano", ... }, ... }
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  pacienteId  Int      @unique
+  paciente    Paciente @relation(fields: [pacienteId], references: [id])
+}
+
+// ==================== ARANCELES ====================
+enum CategoriaArancel {
+  ODONTOPEDIATRIA
+  OPERATORIA
+  PERIODONCIA
+  CIRUGIA
+  ENDODONCIA
+  PROTESIS
+  ORTODONCIA
+  GENERAL
+}
+
+model Arancel {
+  id            Int              @id @default(autoincrement())
+  nombre        String
+  categoria     CategoriaArancel
+  precio        Float            @default(0)
+  activo        Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  profesionalId Int
+  profesional   Profesional      @relation(fields: [profesionalId], references: [id])
+  historial     ArancelHistorial[]
+  items         PresupuestoItem[]
+}
+
+model ArancelHistorial {
+  id             Int      @id @default(autoincrement())
+  precioAnterior Float
+  precioNuevo    Float
+  cambiadoEn     DateTime @default(now())
+
+  arancelId      Int
+  arancel        Arancel  @relation(fields: [arancelId], references: [id])
+}

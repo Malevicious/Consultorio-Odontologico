@@ -1,0 +1,40 @@
+CONTRATO DE PRESTACIÓN DE SERVICIOS DE SOFTWARE
+
+Entre:
+Franco Collazzo, DNI ____________, con domicilio en __________________________, en adelante "EL DESARROLLADOR",
+y
+__________________________________________, DNI/CUIT ____________, con domicilio en __________________________, en adelante "EL CLIENTE",
+se acuerda lo siguiente:
+
+1. Objeto
+EL DESARROLLADOR se compromete a instalar y poner en funcionamiento el sistema de gestión para consultorio odontológico, desarrollado en Next.js, Prisma y SQLite, en la computadora o entorno que indique EL CLIENTE.
+
+2. Precio y forma de pago
+EL CLIENTE abonará a EL DESARROLLADOR la suma de $__________ (____________________), en concepto de pago único por la instalación y capacitación básica.
+Opcional: Hosting y soporte mensual: $__________/mes.
+
+3. Plazo
+La instalación y capacitación se realizará dentro de los ___ días hábiles posteriores a la firma del presente.
+
+4. Soporte y actualizaciones
+EL DESARROLLADOR brindará soporte técnico y actualizaciones menores durante ___ días posteriores a la instalación. Mejoras o módulos adicionales se cotizarán aparte.
+
+5. Propiedad intelectual
+El sistema es de autoría de EL DESARROLLADOR, quien otorga a EL CLIENTE una licencia de uso no exclusiva. No se permite la reventa ni distribución sin autorización.
+
+6. Confidencialidad
+Ambas partes se comprometen a mantener la confidencialidad sobre los datos y procesos involucrados.
+
+7. Mejoras futuras
+Las mejoras (WhatsApp, reportes, multiusuario, PWA, etc.) se podrán contratar aparte, según lista de precios vigente.
+
+8. Jurisdicción
+Para cualquier controversia, las partes se someten a los tribunales de __________________________.
+
+En prueba de conformidad, se firman dos ejemplares del mismo tenor y a un solo efecto, en ____________________, a los ___ días del mes de __________ de 2026.
+
+_________________________
+EL DESARROLLADOR
+
+_________________________
+EL CLIENTE
